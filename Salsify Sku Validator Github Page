@@ -1,0 +1,388 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Salsify SKU Field Validator</title>
+  <style>
+    :root {
+      font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: #172033;
+      background: #f6f8fb;
+    }
+
+    body {
+      margin: 0;
+      padding: 32px;
+    }
+
+    main {
+      max-width: 1100px;
+      margin: 0 auto;
+    }
+
+    .card {
+      background: #ffffff;
+      border: 1px solid #dfe5ef;
+      border-radius: 18px;
+      box-shadow: 0 10px 30px rgba(20, 35, 65, 0.08);
+      padding: 24px;
+      margin-bottom: 20px;
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      font-size: 28px;
+    }
+
+    p {
+      margin: 0 0 16px;
+      color: #5a667a;
+      line-height: 1.5;
+    }
+
+    label {
+      display: block;
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+
+    input, button, textarea {
+      font: inherit;
+    }
+
+    input, textarea {
+      width: 100%;
+      box-sizing: border-box;
+      border: 1px solid #cfd7e6;
+      border-radius: 12px;
+      padding: 12px 14px;
+      background: #fff;
+    }
+
+    textarea {
+      min-height: 110px;
+      resize: vertical;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 13px;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .full {
+      grid-column: 1 / -1;
+    }
+
+    button {
+      border: 0;
+      border-radius: 12px;
+      background: #1f5eff;
+      color: #fff;
+      padding: 12px 18px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    button:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .actions {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      margin-top: 18px;
+      flex-wrap: wrap;
+    }
+
+    .status {
+      color: #5a667a;
+      font-size: 14px;
+    }
+
+    .error {
+      color: #b3261e;
+      font-weight: 700;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      overflow: hidden;
+      border-radius: 14px;
+      background: #fff;
+    }
+
+    th, td {
+      text-align: left;
+      border-bottom: 1px solid #e7ecf4;
+      padding: 12px 14px;
+      vertical-align: top;
+    }
+
+    th {
+      background: #eef3ff;
+      color: #263958;
+      font-size: 13px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    tr:last-child td {
+      border-bottom: 0;
+    }
+
+    code {
+      background: #eef3ff;
+      border-radius: 6px;
+      padding: 2px 6px;
+    }
+
+    .value {
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .missing {
+      color: #b3261e;
+      font-weight: 800;
+    }
+
+    .present {
+      color: #146c2e;
+      font-weight: 800;
+    }
+
+    @media (max-width: 760px) {
+      body { padding: 18px; }
+      .grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <section class="card">
+      <h1>Salsify SKU Field Validator</h1>
+      <p>
+        Enter a Salsify SKU/product ID and API token to retrieve the product and validate the configured fields.
+        For production use, proxy this request through a small backend so the API token is not exposed in the browser.
+      </p>
+
+      <div class="grid">
+        <div>
+          <label for="sku">SKU / Product ID</label>
+          <input id="sku" placeholder="Example: 123456789" autocomplete="off" />
+        </div>
+
+        <div>
+          <label for="token">Salsify API token</label>
+          <input id="token" type="password" placeholder="Bearer token" autocomplete="off" />
+        </div>
+
+        <div>
+          <label for="baseUrl">Salsify API base URL</label>
+          <input id="baseUrl" value="https://app.salsify.com/api/v1/products" />
+        </div>
+
+        <div>
+          <label for="authMode">Authorization header value</label>
+          <input id="authMode" value="Bearer {token}" />
+        </div>
+
+        <div class="full">
+          <label for="fieldConfig">Field configuration JSON</label>
+          <textarea id="fieldConfig">{
+  "Status": ["Status", "status"],
+  "Attributes Core Created Data": ["Attributes Core Created Data", "attributes_core_created_data"],
+  "Publication date": ["Publication date", "publication_date"],
+  "Variations Group ID": ["Variations Group ID", "variations_group_id"],
+  "Validation: Content": ["Validation: Content", "validation_content"],
+  "Salsify Creation Computed": ["Salsify Creation Computed", "salsify_creation_computed"]
+}</textarea>
+        </div>
+      </div>
+
+      <div class="actions">
+        <button id="validateButton">Validate SKU</button>
+        <span id="message" class="status"></span>
+      </div>
+    </section>
+
+    <section class="card" id="resultCard" hidden>
+      <h2>Validation result</h2>
+      <div id="summary"></div>
+      <table aria-label="Salsify validation table">
+        <thead>
+          <tr>
+            <th>Field</th>
+            <th>Validation</th>
+            <th>Value</th>
+            <th>Matched key</th>
+          </tr>
+        </thead>
+        <tbody id="resultBody"></tbody>
+      </table>
+    </section>
+  </main>
+
+  <script>
+    const skuInput = document.getElementById("sku");
+    const tokenInput = document.getElementById("token");
+    const baseUrlInput = document.getElementById("baseUrl");
+    const authModeInput = document.getElementById("authMode");
+    const fieldConfigInput = document.getElementById("fieldConfig");
+    const validateButton = document.getElementById("validateButton");
+    const message = document.getElementById("message");
+    const resultCard = document.getElementById("resultCard");
+    const resultBody = document.getElementById("resultBody");
+    const summary = document.getElementById("summary");
+
+    validateButton.addEventListener("click", validateSku);
+
+    async function validateSku() {
+      clearMessage();
+      resultCard.hidden = true;
+      resultBody.innerHTML = "";
+      summary.innerHTML = "";
+
+      const sku = skuInput.value.trim();
+      const token = tokenInput.value.trim();
+      const baseUrl = baseUrlInput.value.trim().replace(/\/$/, "");
+      const authTemplate = authModeInput.value.trim() || "Bearer {token}";
+
+      if (!sku || !token || !baseUrl) {
+        setMessage("Please fill in SKU, token and base URL.", true);
+        return;
+      }
+
+      let fieldConfig;
+      try {
+        fieldConfig = JSON.parse(fieldConfigInput.value);
+      } catch (error) {
+        setMessage("Field configuration is not valid JSON.", true);
+        return;
+      }
+
+      validateButton.disabled = true;
+      setMessage("Fetching product from Salsify...");
+
+      try {
+        const response = await fetch(`${baseUrl}/${encodeURIComponent(sku)}`, {
+          method: "GET",
+          headers: {
+            "Accept": "application/json",
+            "Authorization": authTemplate.replace("{token}", token)
+          }
+        });
+
+        const responseText = await response.text();
+        let product;
+        try {
+          product = responseText ? JSON.parse(responseText) : {};
+        } catch (error) {
+          throw new Error(`Salsify returned non-JSON response: ${responseText.slice(0, 250)}`);
+        }
+
+        if (!response.ok) {
+          const detail = product.error || product.message || response.statusText;
+          throw new Error(`Salsify API error ${response.status}: ${detail}`);
+        }
+
+        renderResults(product, fieldConfig, sku);
+        setMessage("Done.");
+      } catch (error) {
+        setMessage(error.message, true);
+      } finally {
+        validateButton.disabled = false;
+      }
+    }
+
+    function renderResults(product, fieldConfig, sku) {
+      const rows = Object.entries(fieldConfig).map(([displayName, candidateKeys]) => {
+        const keys = Array.isArray(candidateKeys) ? candidateKeys : [candidateKeys];
+        const match = findFirstValue(product, keys);
+        return {
+          displayName,
+          key: match.key || "-",
+          value: match.found ? formatValue(match.value) : "Missing / empty",
+          found: match.found
+        };
+      });
+
+      const presentCount = rows.filter(row => row.found).length;
+      summary.innerHTML = `<p><strong>SKU:</strong> <code>${escapeHtml(sku)}</code> · <strong>${presentCount}/${rows.length}</strong> fields populated.</p>`;
+
+      for (const row of rows) {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td>${escapeHtml(row.displayName)}</td>
+          <td class="${row.found ? "present" : "missing"}">${row.found ? "Present" : "Missing"}</td>
+          <td class="value">${escapeHtml(row.value)}</td>
+          <td><code>${escapeHtml(row.key)}</code></td>
+        `;
+        resultBody.appendChild(tr);
+      }
+
+      resultCard.hidden = false;
+    }
+
+    function findFirstValue(product, candidateKeys) {
+      for (const key of candidateKeys) {
+        const value = getNestedValue(product, key);
+        if (!isEmpty(value)) {
+          return { found: true, key, value };
+        }
+      }
+      return { found: false, key: null, value: null };
+    }
+
+    function getNestedValue(object, path) {
+      if (!path) return undefined;
+
+      if (Object.prototype.hasOwnProperty.call(object, path)) {
+        return object[path];
+      }
+
+      return String(path)
+        .split(".")
+        .reduce((current, part) => current && Object.prototype.hasOwnProperty.call(current, part) ? current[part] : undefined, object);
+    }
+
+    function isEmpty(value) {
+      return value === undefined || value === null || value === "" ||
+        (Array.isArray(value) && value.length === 0) ||
+        (typeof value === "object" && !Array.isArray(value) && Object.keys(value).length === 0);
+    }
+
+    function formatValue(value) {
+      if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") {
+        return String(value);
+      }
+      return JSON.stringify(value, null, 2);
+    }
+
+    function setMessage(text, isError = false) {
+      message.textContent = text;
+      message.className = isError ? "status error" : "status";
+    }
+
+    function clearMessage() {
+      setMessage("");
+    }
+
+    function escapeHtml(value) {
+      return String(value)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+    }
+  </script>
+</body>
+</html>
